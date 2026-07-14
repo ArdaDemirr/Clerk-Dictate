@@ -4,9 +4,20 @@ import numpy as np
 import sounddevice as sd
 import pyperclip
 import re
+import os
 from dotenv import load_dotenv
 
 load_dotenv() # .env dosyasını yükle
+
+# Eğer vocabulary.txt yoksa (örn: proje yeni klonlandıysa) örneklerle oluştur
+if not os.path.exists("vocabulary.txt"):
+    with open("vocabulary.txt", "w", encoding="utf-8") as f:
+        f.write("# Clerk Dictate - Özel Kural Sözlüğü\n")
+        f.write("# Sesli komutlarla (Kural sözlük) veya buraya elle kural ekleyebilirsiniz.\n")
+        f.write("# Format: Yanlış Kelime -> Doğru Kelime\n")
+        f.write("# Örnek:\n")
+        f.write("# - Memori -> Memory\n")
+        f.write("# - Bitab -> github\n\n")
 
 from src.audio_capture import AudioStream, SAMPLE_RATE, BLOCK_DURATION_MS
 from src.vad import load_vad_model, is_speech_frame
