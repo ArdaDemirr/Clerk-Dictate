@@ -137,32 +137,36 @@ def process_transcription(text):
     cleaned_text = text.lower().replace(",", "").replace(".", "").replace(":", "").strip()
     
     if not command_mode and not clipboard_mode:
-        if cleaned_text.startswith("kural sözlük"):
+        if cleaned_text.startswith("kural sözlük") or cleaned_text.startswith("command dictionary"):
             command_mode = True
             play_command_sound(True)
             print("[Sistem] Kural Moduna Girildi.")
             
-            # Eğer cümlede 'kural sözlük' haricinde (devamında) bir şey varsa onu kaydet
-            if len(cleaned_text) > len("kural sözlük"):
-                # "yerine" kelimesini "->" işaretine çevir (kısa ve net olması için)
-                formatted_rule = re.sub(r'(?i)\s*,?\s*yerine\s+', ' -> ', text)
+            # Eğitilen cümleyi bul (Türkçe veya İngilizce başlangıç ile)
+            start_len = len("kural sözlük") if cleaned_text.startswith("kural sözlük") else len("command dictionary")
+            
+            # Eğer cümlede komut haricinde (devamında) bir şey varsa onu kaydet
+            if len(cleaned_text) > start_len:
+                # "yerine" veya "replaced by" kelimesini "->" işaretine çevir (kısa ve net olması için)
+                formatted_rule = re.sub(r'(?i)\s*,?\s*(yerine|replaced by)\s+', ' -> ', text)
                 with open("vocabulary.txt", "a", encoding="utf-8") as f:
                     f.write(f"- {formatted_rule}\n")
                 print(f"[Sözlük] Kural eklendi: {formatted_rule}")
             return
             
-        if cleaned_text.startswith("kural kopyala"):
+        if cleaned_text.startswith("kural kopyala") or cleaned_text.startswith("command copy"):
             clipboard_mode = True
             clipboard_text_buffer = []
             play_command_sound(True)
             print("[Sistem] Kopyalama Moduna Girildi.")
             
-            if len(cleaned_text) > len("kural kopyala"):
+            start_cmd = "kural kopyala" if cleaned_text.startswith("kural kopyala") else "command copy"
+            if len(cleaned_text) > len(start_cmd):
                 # "Kural kopyala, deneme 1 2 3" dendiğinde "deneme 1 2 3" kısmını kurtaralım
                 lower_text = text.lower()
-                idx = lower_text.find("kural kopyala")
+                idx = lower_text.find(start_cmd)
                 if idx != -1:
-                    remainder = text[idx + len("kural kopyala"):].strip(" ,.:;")
+                    remainder = text[idx + len(start_cmd):].strip(" ,.:;")
                     if remainder:
                         clipboard_text_buffer.append(remainder)
                         print(f"[Kopyalama] Buffera eklendi (Giriş ile): {remainder}")
@@ -174,7 +178,7 @@ def process_transcription(text):
 
     if command_mode:
         # Kural modundan çıkış kelimeleri
-        exit_commands = ["kural sonu", "kural bitti", "sözlük sonu", "sözlükten çık", "kural kapat", "komut sonu"]
+        exit_commands = ["kural sonu", "kural bitti", "sözlük sonu", "sözlükten çık", "kural kapat", "komut sonu", "command end", "end command"]
         if any(cmd in cleaned_text for cmd in exit_commands):
             command_mode = False
             play_command_sound(False)
@@ -182,7 +186,7 @@ def process_transcription(text):
             return
             
         # Kuralı kaydet
-        formatted_rule = re.sub(r'(?i)\s*,?\s*yerine\s+', ' -> ', text)
+        formatted_rule = re.sub(r'(?i)\s*,?\s*(yerine|replaced by)\s+', ' -> ', text)
         with open("vocabulary.txt", "a", encoding="utf-8") as f:
             f.write(f"- {formatted_rule}\n")
         print(f"[Sözlük] Kural eklendi: {formatted_rule}")
@@ -190,7 +194,7 @@ def process_transcription(text):
 
     if clipboard_mode:
         # Pano modundan çıkış kelimeleri
-        exit_commands = ["kural sonu", "kural bitti", "kopyalama sonu", "panodan çık", "kopyala bitti"]
+        exit_commands = ["kural sonu", "kural bitti", "kopyalama sonu", "panodan çık", "kopyala bitti", "command end", "end command"]
         
         exit_cmd_found = None
         for cmd in exit_commands:
