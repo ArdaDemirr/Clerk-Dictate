@@ -4,13 +4,8 @@ import io
 import numpy as np
 from groq import Groq
 
-# Genel bağlam ipucu - modele Türkçe-İngilizce karışık konuşulduğunu ve 
-# İngilizce kelimelerin orijinal yazılışlarıyla korunması gerektiğini söyler.
-CONTEXT_PROMPT = (
-    "Bu konuşmada Türkçe ve İngilizce kelimeler yoğun olarak karışık kullanılmaktadır. "
-    "Lütfen İngilizce kelimeleri (örneğin: memory, database, server, request) Türkçe okunduğu "
-    "gibi DEĞİL, orijinal İngilizce yazılışlarıyla (grameriyle) metne dök. Yazılım terimlerine çok dikkat et."
-)
+# Sabit Prompt (Kısa): Groq sınırı (896) nedeniyle ultra sıkıştırıldı.
+CONTEXT_PROMPT = "TR/EN kod diktesi. Terimleri orijinal İngilizce bırak (örn: TypeScript, React, component). Fonetik yazma."
 
 def load_model() -> Groq:
     """Groq client'ını başlatır. API Key otomatik olarak .env dosyasından alınır."""
@@ -38,22 +33,29 @@ def transcribe(client: Groq, audio_data: np.ndarray, language: str = "tr") -> st
     """WAV dosyasını Groq API'ye ileterek metni geri döndürür."""
     global transcription_history
     wav_buf = ndarray_to_wav_bytes(audio_data)
-    
-    # Dinamik Prompt Oluşturma
     dynamic_prompt = CONTEXT_PROMPT
     
-    # Özel sözlük kurallarını oku
+    # 1. Sözlük Kurallarını Ekle (Maks 400 karakter, en güncelleri tutar)
     try:
         if os.path.exists("vocabulary.txt"):
             with open("vocabulary.txt", "r", encoding="utf-8") as f:
                 rules = f.read().strip()
                 if rules:
-                    dynamic_prompt += "\n\nKullanıcının Özel Kuralları:\n" + rules
+                    if len(rules) > 400:
+                        rules = "..." + rules[-397:]
+                    dynamic_prompt += " Kurallar: " + rules
     except Exception as e:
         pass
 
+    # 2. Önceki Cümleleri Ekle (Kalan boşluğu dolduracak şekilde, maks limite kadar)
     if transcription_history:
-        dynamic_prompt += "\n\nÖnceki Cümleler: " + " ".join(transcription_history)
+        history_text = " ".join(transcription_history)
+        remaining_space = 890 - len(dynamic_prompt) - len(" Önceki: ")
+        
+        if remaining_space > 10:
+            if len(history_text) > remaining_space:
+                history_text = "..." + history_text[-(remaining_space-3):]
+            dynamic_prompt += " Önceki: " + history_text
     
     try:
         transcription = client.audio.transcriptions.create(
