@@ -3,6 +3,7 @@ import time
 import numpy as np
 import sounddevice as sd
 import pyperclip
+import re
 from dotenv import load_dotenv
 
 load_dotenv() # .env dosyasını yükle
@@ -132,9 +133,11 @@ def process_transcription(text):
             
             # Eğer cümlede 'kural sözlük' haricinde (devamında) bir şey varsa onu kaydet
             if len(cleaned_text) > len("kural sözlük"):
+                # "yerine" kelimesini "->" işaretine çevir (kısa ve net olması için)
+                formatted_rule = re.sub(r'(?i)\s*,?\s*yerine\s+', ' -> ', text)
                 with open("vocabulary.txt", "a", encoding="utf-8") as f:
-                    f.write(f"- {text}\n")
-                print(f"[Sözlük] Kural eklendi: {text}")
+                    f.write(f"- {formatted_rule}\n")
+                print(f"[Sözlük] Kural eklendi: {formatted_rule}")
             return
             
         if cleaned_text.startswith("kural kopyala"):
@@ -168,9 +171,10 @@ def process_transcription(text):
             return
             
         # Kuralı kaydet
+        formatted_rule = re.sub(r'(?i)\s*,?\s*yerine\s+', ' -> ', text)
         with open("vocabulary.txt", "a", encoding="utf-8") as f:
-            f.write(f"- {text}\n")
-        print(f"[Sözlük] Kural eklendi: {text}")
+            f.write(f"- {formatted_rule}\n")
+        print(f"[Sözlük] Kural eklendi: {formatted_rule}")
         return
 
     if clipboard_mode:

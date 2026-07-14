@@ -35,15 +35,28 @@ def transcribe(client: Groq, audio_data: np.ndarray, language: str = "tr") -> st
     wav_buf = ndarray_to_wav_bytes(audio_data)
     dynamic_prompt = CONTEXT_PROMPT
     
-    # 1. Sözlük Kurallarını Ekle (Maks 400 karakter, en güncelleri tutar)
+    # 1. Sözlük Kurallarını Ekle (Maks 400 karakter, kelime listesi formatında)
     try:
         if os.path.exists("vocabulary.txt"):
             with open("vocabulary.txt", "r", encoding="utf-8") as f:
-                rules = f.read().strip()
-                if rules:
-                    if len(rules) > 400:
-                        rules = "..." + rules[-397:]
-                    dynamic_prompt += " Kurallar: " + rules
+                lines = f.readlines()
+                targets = []
+                for line in lines:
+                    line = line.strip()
+                    if "->" in line:
+                        # Oklu kural varsa sadece sağ tarafını al (hedef kelime)
+                        target = line.split("->")[-1].strip(" .,;-")
+                        if target:
+                            targets.append(target)
+                    elif line and not line.startswith("#"):
+                        # Ok yoksa düz kelime olarak eklenmiştir
+                        targets.append(line.replace("-", "").strip(" .,;"))
+                
+                if targets:
+                    glossary = ", ".join(targets)
+                    if len(glossary) > 400:
+                        glossary = "..." + glossary[-397:]
+                    dynamic_prompt += " Sözlük: " + glossary
     except Exception as e:
         pass
 
