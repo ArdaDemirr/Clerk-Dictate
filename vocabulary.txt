@@ -1,0 +1,2 @@
+# Kullanıcı özel kuralları buraya kaydedilir
+- Memori yerine Memori

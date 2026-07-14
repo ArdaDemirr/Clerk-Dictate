@@ -1,6 +1,7 @@
 import threading
 import time
 import numpy as np
+import sounddevice as sd
 from dotenv import load_dotenv
 
 load_dotenv() # .env dosyasını yükle
@@ -38,8 +39,8 @@ def dictation_worker():
                     print("[DEBUG] Dinleme kapatıldı, birikmiş ses çevriliyor...")
                     audio_data = np.concatenate(buffer)
                     text = transcribe(transcriber_client, audio_data)
-                    print(f"[transkript] {text}")
-                    type_text(text)
+                    if text:
+                        process_transcription(text)
                 
                 # state'i temizle
                 buffer = []
@@ -78,8 +79,76 @@ def dictation_worker():
 
             text = transcribe(transcriber_client, audio_data)
             print(f"[transkript] {text}")
-            type_text(text)
+            if text:
+                process_transcription(text)
 
+
+def play_ui_sound(is_start=True, double=False):
+    """Platform bağımsız, yumuşak bir bildirim sesi üretir (Numpy & Sounddevice)."""
+    sample_rate = 44100
+    duration = 0.15  # 150ms
+    t = np.linspace(0, duration, int(sample_rate * duration), False)
+    
+    # Başlangıçta ince (880Hz), bitişte tok (440Hz) ve yumuşak bir frekans
+    freq = 880 if is_start else 440
+    note = np.sin(freq * t * 2 * np.pi)
+    
+    # Seste patlama/çatlama (click) olmaması için yumuşak giriş/çıkış (Envelope)
+    fade = int(sample_rate * 0.03)  # 30ms fade
+    if fade > 0:
+        envelope = np.ones_like(note)
+        envelope[:fade] = np.linspace(0, 1, fade)
+        envelope[-fade:] = np.linspace(1, 0, fade)
+        note *= envelope
+        
+    # İki kere çalınması isteniyorsa araya 150ms sessizlik koyarak birleştir
+    if double:
+        silence = np.zeros(int(sample_rate * 0.15))
+        note = np.concatenate([note, silence, note])
+        
+    volume = 0.5  # Ses seviyesi iyice belirgin olması için %50'ye (0.5) çıkarıldı
+    sd.play(note * volume, samplerate=sample_rate)
+    # sd.wait() kullanmıyoruz ki asenkron (arkada) çalsın, programı bekletmesin.
+
+command_mode = False
+
+def play_command_sound(is_enter=True):
+    # Çift bip sesi (komut modu onayı)
+    play_ui_sound(is_start=is_enter, double=True)
+
+def process_transcription(text):
+    global command_mode
+    
+    cleaned_text = text.lower().replace(",", "").replace(".", "").replace(":", "").strip()
+    
+    if not command_mode:
+        if cleaned_text.startswith("kural sözlük"):
+            command_mode = True
+            play_command_sound(True)
+            print("[Sistem] Kural Moduna Girildi.")
+            
+            # Eğer cümlede 'kural sözlük' haricinde (devamında) bir şey varsa onu kaydet
+            if len(cleaned_text) > len("kural sözlük"):
+                with open("vocabulary.txt", "a", encoding="utf-8") as f:
+                    f.write(f"- {text}\n")
+                print(f"[Sözlük] Kural eklendi: {text}")
+            return
+            
+        # Normal yazdırma
+        type_text(text)
+    else:
+        # Kural modundan çıkış kelimeleri (Whisper yanlış anlarsa diye varyasyonlar eklendi)
+        exit_commands = ["kural sonu", "kural bitti", "sözlük sonu", "sözlükten çık", "kural kapat", "komut sonu"]
+        if any(cmd in cleaned_text for cmd in exit_commands):
+            command_mode = False
+            play_command_sound(False)
+            print("[Sistem] Kural Modundan Çıkıldı.")
+            return
+            
+        # Kuralı kaydet
+        with open("vocabulary.txt", "a", encoding="utf-8") as f:
+            f.write(f"- {text}\n")
+        print(f"[Sözlük] Kural eklendi: {text}")
 
 def toggle_listening():
     global listening
@@ -88,10 +157,12 @@ def toggle_listening():
         audio_stream.start()
         icon_ref.icon = create_icon("green")
         print("Dinleme BAŞLADI")
+        play_ui_sound(is_start=True)
     else:
         audio_stream.stop()
         icon_ref.icon = create_icon("gray")
         print("Dinleme DURDU")
+        play_ui_sound(is_start=False)
 
 
 def on_stop(icon):
