@@ -2,6 +2,7 @@ import threading
 import time
 import numpy as np
 import sounddevice as sd
+import pyperclip
 from dotenv import load_dotenv
 
 load_dotenv() # .env dosyasını yükle
@@ -111,17 +112,19 @@ def play_ui_sound(is_start=True, double=False):
     # sd.wait() kullanmıyoruz ki asenkron (arkada) çalsın, programı bekletmesin.
 
 command_mode = False
+clipboard_mode = False
+clipboard_text_buffer = []
 
 def play_command_sound(is_enter=True):
     # Çift bip sesi (komut modu onayı)
     play_ui_sound(is_start=is_enter, double=True)
 
 def process_transcription(text):
-    global command_mode
+    global command_mode, clipboard_mode, clipboard_text_buffer
     
     cleaned_text = text.lower().replace(",", "").replace(".", "").replace(":", "").strip()
     
-    if not command_mode:
+    if not command_mode and not clipboard_mode:
         if cleaned_text.startswith("kural sözlük"):
             command_mode = True
             play_command_sound(True)
@@ -134,10 +137,29 @@ def process_transcription(text):
                 print(f"[Sözlük] Kural eklendi: {text}")
             return
             
+        if cleaned_text.startswith("kural kopyala"):
+            clipboard_mode = True
+            clipboard_text_buffer = []
+            play_command_sound(True)
+            print("[Sistem] Kopyalama Moduna Girildi.")
+            
+            if len(cleaned_text) > len("kural kopyala"):
+                # "Kural kopyala, deneme 1 2 3" dendiğinde "deneme 1 2 3" kısmını kurtaralım
+                lower_text = text.lower()
+                idx = lower_text.find("kural kopyala")
+                if idx != -1:
+                    remainder = text[idx + len("kural kopyala"):].strip(" ,.:;")
+                    if remainder:
+                        clipboard_text_buffer.append(remainder)
+                        print(f"[Kopyalama] Buffera eklendi (Giriş ile): {remainder}")
+            return
+            
         # Normal yazdırma
         type_text(text)
-    else:
-        # Kural modundan çıkış kelimeleri (Whisper yanlış anlarsa diye varyasyonlar eklendi)
+        return
+
+    if command_mode:
+        # Kural modundan çıkış kelimeleri
         exit_commands = ["kural sonu", "kural bitti", "sözlük sonu", "sözlükten çık", "kural kapat", "komut sonu"]
         if any(cmd in cleaned_text for cmd in exit_commands):
             command_mode = False
@@ -149,6 +171,47 @@ def process_transcription(text):
         with open("vocabulary.txt", "a", encoding="utf-8") as f:
             f.write(f"- {text}\n")
         print(f"[Sözlük] Kural eklendi: {text}")
+        return
+
+    if clipboard_mode:
+        # Pano modundan çıkış kelimeleri
+        exit_commands = ["kural sonu", "kural bitti", "kopyalama sonu", "panodan çık", "kopyala bitti"]
+        
+        exit_cmd_found = None
+        for cmd in exit_commands:
+            if cmd in cleaned_text:
+                exit_cmd_found = cmd
+                break
+                
+        if exit_cmd_found:
+            # Çıkış kelimesinden hemen önceki kısmı da kurtaralım (Örn: "son kelime kural bitti")
+            lower_text = text.lower()
+            idx = lower_text.find(exit_cmd_found)
+            if idx > 0:
+                remainder = text[:idx].strip(" ,.:;")
+                if remainder:
+                    clipboard_text_buffer.append(remainder)
+                    print(f"[Kopyalama] Buffera eklendi (Çıkış öncesi): {remainder}")
+                    
+            clipboard_mode = False
+            if clipboard_text_buffer:
+                final_text = " ".join(clipboard_text_buffer)
+                try:
+                    pyperclip.copy(final_text)
+                    print(f"[Sistem] Panoya Kopyalandı: {final_text}")
+                except Exception as e:
+                    print(f"[HATA] Pano kopyalama hatası: {e}")
+            else:
+                print("[Sistem] Pano boş olduğu için kopyalama yapılmadı.")
+                
+            play_command_sound(False)
+            print("[Sistem] Kopyalama Modundan Çıkıldı.")
+            return
+            
+        # Metni buffera kaydet
+        clipboard_text_buffer.append(text)
+        print(f"[Kopyalama] Buffera eklendi: {text}")
+        return
 
 def toggle_listening():
     global listening
