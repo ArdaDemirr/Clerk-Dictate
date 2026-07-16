@@ -5,7 +5,7 @@ import sounddevice as sd
 import pyperclip
 import re
 import os
-from dotenv import load_dotenv
+from dotenv import load_dotenv, set_key
 
 load_dotenv() # .env dosyasını yükle
 
@@ -26,11 +26,13 @@ from src.typer import type_text
 from src.tray import build_tray, create_icon
 import keyboard
 
-HOTKEY = "f12"
+# Kısayol tuşunu .env dosyasından okuyoruz, yoksa varsayılan olarak 'alt+q' kullanıyoruz
+HOTKEY = os.getenv("DICTATION_HOTKEY", "alt+q")
 SILENCE_TIMEOUT_MS = 400  # bu kadar sessizlik sonra segmenti kapat (hızlı tepki için 400'e düşürüldü)
 
 listening = False
 running = True
+recording_hotkey = False
 transcriber_client = None
 vad_model = None
 audio_stream = None
@@ -96,7 +98,7 @@ def dictation_worker():
                 process_transcription(text)
 
 
-def play_ui_sound(is_start=True, double=False):
+def play_ui_sound(is_start=True, count=1):
     """Platform bağımsız, yumuşak bir bildirim sesi üretir (Numpy & Sounddevice)."""
     sample_rate = 44100
     duration = 0.15  # 150ms
@@ -114,10 +116,15 @@ def play_ui_sound(is_start=True, double=False):
         envelope[-fade:] = np.linspace(1, 0, fade)
         note *= envelope
         
-    # İki kere çalınması isteniyorsa araya 150ms sessizlik koyarak birleştir
-    if double:
+    # Birden fazla çalınması isteniyorsa araya 150ms sessizlik koyarak birleştir
+    if count > 1:
         silence = np.zeros(int(sample_rate * 0.15))
-        note = np.concatenate([note, silence, note])
+        parts = []
+        for i in range(count):
+            parts.append(note)
+            if i < count - 1:
+                parts.append(silence)
+        note = np.concatenate(parts)
         
     volume = 0.5  # Ses seviyesi iyice belirgin olması için %50'ye (0.5) çıkarıldı
     sd.play(note * volume, samplerate=sample_rate)
@@ -129,7 +136,7 @@ clipboard_text_buffer = []
 
 def play_command_sound(is_enter=True):
     # Çift bip sesi (komut modu onayı)
-    play_ui_sound(is_start=is_enter, double=True)
+    play_ui_sound(is_start=is_enter, count=2)
 
 def process_transcription(text):
     global command_mode, clipboard_mode, clipboard_text_buffer
@@ -255,6 +262,51 @@ def on_stop(icon):
         audio_stream.stop()
     icon.stop()
 
+def get_hotkey_text():
+    global recording_hotkey, HOTKEY
+    if recording_hotkey:
+        return "Dinleniyor... (Yeni tusa basin)"
+    return f"Kısayolu Değiştir ({HOTKEY})"
+
+def on_change_hotkey(icon, item):
+    global recording_hotkey
+    if recording_hotkey:
+        return
+    
+    def record_thread():
+        global recording_hotkey, HOTKEY
+        recording_hotkey = True
+        if hasattr(icon, 'update_menu'):
+            icon.update_menu()
+            
+        play_ui_sound(is_start=True, count=3) # Yeni tuş dinlemeye başlandığını bildir
+        
+        # Fare/klavye basımlarını temizlemek için çok kısa bir bekleme
+        time.sleep(0.3)
+        
+        try:
+            new_hotkey = keyboard.read_hotkey(suppress=True)
+            if new_hotkey:
+                try:
+                    keyboard.remove_hotkey(HOTKEY)
+                except Exception:
+                    pass # Hatayı yoksay
+                
+                HOTKEY = new_hotkey
+                set_key(".env", "DICTATION_HOTKEY", HOTKEY)
+                
+                keyboard.add_hotkey(HOTKEY, toggle_listening)
+                print(f"[Sistem] Yeni kısayol kaydedildi: {HOTKEY}")
+                play_ui_sound(is_start=False, count=3) # Başarıyla kaydedildiğini tok 3 biple bildir
+
+        except Exception as e:
+            print(f"[Hata] Kısayol değiştirme hatası: {e}")
+        finally:
+            recording_hotkey = False
+            if hasattr(icon, 'update_menu'):
+                icon.update_menu()
+            
+    threading.Thread(target=record_thread, daemon=True).start()
 
 def main():
     global transcriber_client, vad_model, audio_stream, icon_ref
@@ -270,7 +322,7 @@ def main():
 
     keyboard.add_hotkey(HOTKEY, toggle_listening)
 
-    icon_ref = build_tray(on_stop)
+    icon_ref = build_tray(on_stop, get_hotkey_text, on_change_hotkey)
     icon_ref.run()  # bloklayan çağrı, tray ikonu burada yaşıyor
 
 

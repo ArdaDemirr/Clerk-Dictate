@@ -10,7 +10,8 @@ Clerk Dictate is an ultra-lightweight and smart **Personal Voice Coding and Dict
 
 The program runs completely hidden (no black screen) in the background. It has a small icon in the system tray at the bottom right.
 
-- **Start/Stop Dictation:** You can speak by holding down (or pressing and releasing) the **`F12`** key on your keyboard.
+- **Start/Stop Dictation:** You can speak by holding down (or pressing and releasing) the **`Alt+Q`** key on your keyboard. 
+  - *(Tip: You can easily change this hotkey anytime by right-clicking the system tray icon and selecting **"Change Hotkey"**.)*
 - When you finish speaking or pause, it automatically detects what you said and types everything directly into your currently active code editor (or any text box) as if you typed it on your keyboard.
 
 ### Voice Commands and Smart Modes
@@ -19,7 +20,7 @@ Clerk Dictate doesn't just dictate; it has built-in smart modes activated by voi
 
 1. **Dictionary Mode (`"Command dictionary"` or `"Kural sözlük"`)**
    - If the AI misunderstands certain specific words (e.g., software terms), you can teach it permanent custom rules. 
-   - **Usage:** Press `F12` and say _"Command dictionary, bitab replaced by github"_, and the program adds this to its permanent memory.
+   - **Usage:** Press `Alt+Q` and say _"Command dictionary, bitab replaced by github"_, and the program adds this to its permanent memory.
    - To exit the mode: Say _"Command end"_ or _"End command"_.
 
 2. **Clipboard Mode (`"Command copy"` or `"Kural kopyala"`)**
@@ -86,7 +87,8 @@ Clerk Dictate, geliştiriciler için tasarlanmış, arka planda sıfır arayüz 
 
 Program arka planda tamamen gizli (siyah ekransız) çalışır. Sağ alt köşedeki sistem tepsisinde (Tray) küçük bir ikonu bulunur.
 
-- **Dikte Başlat/Durdur:** Klavyenizden **`F12`** tuşuna basılı tutarak (veya bas-çek yaparak) konuşabilirsiniz.
+- **Dikte Başlat/Durdur:** Klavyenizden **`Alt+Q`** tuşuna basılı tutarak (veya bas-çek yaparak) konuşabilirsiniz. 
+  - *(İpucu: Kısayol tuşunu dilediğiniz zaman sağ alt köşedeki sistem tepsisi (tray) ikonuna sağ tıklayıp **"Kısayolu Değiştir"** diyerek anında değiştirebilirsiniz.)*
 - Konuşmanız bittiğinde veya siz sustuğunuzda otomatik olarak ne söylediğinizi algılar ve söylediğiniz her şeyi klavyeden yazılmış gibi o an açık olan kod editörünüze (veya herhangi bir metin kutusuna) yazar.
 
 ### Sesli Komutlar ve Akıllı Modlar
@@ -95,7 +97,7 @@ Clerk Dictate sadece dikte etmekle kalmaz, kendi içinde sesli komutlarla çalı
 
 1. **Sözlük Modu (`"Kural sözlük"`)**
    - Yapay zeka bazı özel kelimeleri (örneğin yazılım terimlerini) yanlış anlıyorsa, ona kalıcı özel kurallar öğretebilirsiniz.
-   - **Kullanımı:** `F12`'ye basıp _"Kural sözlük, memori yerine memory"_ derseniz, program bunu kalıcı hafızasına ekler.
+   - **Kullanımı:** `Alt+Q`'ya basıp _"Kural sözlük, memori yerine memory"_ derseniz, program bunu kalıcı hafızasına ekler.
    - Moddan çıkmak için: _"Kural bitti"_ veya _"Kural sonu"_ diyebilirsiniz.
 
 2. **Kopyalama / Pano Modu (`"Kural kopyala"`)**
